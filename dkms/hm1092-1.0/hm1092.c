@@ -20,12 +20,27 @@
 #include <linux/module.h>
 #include <linux/pm_runtime.h>
 #include <linux/regulator/consumer.h>
+#include <linux/version.h>
 #include <linux/workqueue.h>
 
 #include <media/v4l2-ctrls.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-fwnode.h>
 #include <media/v4l2-subdev.h>
+
+/*
+ * Linux 7.4 added a client-info argument (struct v4l2_subdev_client_info) to
+ * the set_fmt, get_selection and set_selection pad ops. This driver never
+ * reads it, so it only has to match the signature: without the argument the
+ * pad-ops initialisers are incompatible pointer types, a hard error on 7.4.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+#define HM1092_PAD_CI_PARAM	const struct v4l2_subdev_client_info *ci,
+#define HM1092_PAD_CI_ARG	NULL,
+#else
+#define HM1092_PAD_CI_PARAM
+#define HM1092_PAD_CI_ARG
+#endif
 
 /*
  * Exported by intel_cvs. Fires HOST_SET_MIPI_CONFIG (0x0830) with the verbatim
@@ -812,6 +827,7 @@ static int hm1092_enum_frame_size(struct v4l2_subdev *sd,
 }
 
 static int hm1092_set_format(struct v4l2_subdev *sd,
+			      HM1092_PAD_CI_PARAM
 			      struct v4l2_subdev_state *state,
 			      struct v4l2_subdev_format *fmt)
 {
@@ -1190,7 +1206,7 @@ static int hm1092_init_state(struct v4l2_subdev *sd,
 		.pad = 0,
 	};
 
-	return hm1092_set_format(sd, state, &fmt);
+	return hm1092_set_format(sd, HM1092_PAD_CI_ARG state, &fmt);
 }
 
 static const struct v4l2_subdev_video_ops hm1092_video_ops = {
@@ -1210,6 +1226,7 @@ static const struct v4l2_subdev_video_ops hm1092_video_ops = {
  * analogue crop.
  */
 static int hm1092_get_selection(struct v4l2_subdev *sd,
+				HM1092_PAD_CI_PARAM
 				struct v4l2_subdev_state *sd_state,
 				struct v4l2_subdev_selection *sel)
 {
